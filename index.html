@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team and Role Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .input-section {
+            margin-bottom: 20px;
+        }
+        .name-inputs {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        input {
+            padding: 8px;
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .results {
+            margin-top: 20px;
+            display: none;
+        }
+        .team {
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .team1 {
+            background-color: #e6f7ff;
+            border: 1px solid #91d5ff;
+        }
+        .team2 {
+            background-color: #fff7e6;
+            border: 1px solid #ffd591;
+        }
+        .team-header {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .player-list {
+            list-style-type: none;
+            padding: 0;
+        }
+        .player-item {
+            padding: 8px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            background-color: rgba(255, 255, 255, 0.5);
+        }
+        .role {
+            font-weight: bold;
+            display: inline-block;
+            width: 80px;
+        }
+        .error {
+            color: #f44336;
+            margin-top: 10px;
+            text-align: center;
+        }
+        .info {
+            color: #1976d2;
+            margin-top: 10px;
+            text-align: center;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .player-count {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+        .player-count label {
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Custom Doom Team dan Role Generator</h1>
+        
+        <div class="player-count">
+            <label for="playerCount">Jumlah Pemain:</label>
+            <select id="playerCount">
+                <option value="8">8 Players (4v4, No Roamer)</option>
+                <option value="10" selected>10 Players (5v5)</option>
+            </select>
+        </div>
+        
+        <div class="input-section">
+            <h2>Player Names:</h2>
+            <div class="name-inputs" id="nameInputs">
+                <input type="text" placeholder="Player 1" id="player1">
+                <input type="text" placeholder="Player 2" id="player2">
+                <input type="text" placeholder="Player 3" id="player3">
+                <input type="text" placeholder="Player 4" id="player4">
+                <input type="text" placeholder="Player 5" id="player5">
+                <input type="text" placeholder="Player 6" id="player6">
+                <input type="text" placeholder="Player 7" id="player7">
+                <input type="text" placeholder="Player 8" id="player8">
+                <input type="text" placeholder="Player 9" id="player9">
+                <input type="text" placeholder="Player 10" id="player10">
+            </div>
+            <div id="error" class="error"></div>
+            <div id="info" class="info"></div>
+            <button id="generateBtn">Generate Teams</button>
+        </div>
+        
+        <div class="results" id="results">
+            <h2>Generated Teams:</h2>
+            
+            <div class="team team1">
+                <div class="team-header">Team 1</div>
+                <ul class="player-list" id="team1List"></ul>
+            </div>
+            
+            <div class="team team2">
+                <div class="team-header">Team 2</div>
+                <ul class="player-list" id="team2List"></ul>
+            </div>
+            
+            <div class="controls">
+                <button id="regenerateBtn">Generate Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const generateBtn = document.getElementById('generateBtn');
+            const regenerateBtn = document.getElementById('regenerateBtn');
+            const resultsSection = document.getElementById('results');
+            const team1List = document.getElementById('team1List');
+            const team2List = document.getElementById('team2List');
+            const errorDiv = document.getElementById('error');
+            const infoDiv = document.getElementById('info');
+            const playerCountSelect = document.getElementById('playerCount');
+            
+            // Full set of roles
+            const allRoles = ["Jungler", "Gold", "Exp", "Mid", "Roamer"];
+            
+            // Update visible player input fields based on player count
+            playerCountSelect.addEventListener('change', function() {
+                const count = parseInt(playerCountSelect.value);
+                updatePlayerInputs(count);
+            });
+            
+            function updatePlayerInputs(count) {
+                // Show/hide player input fields
+                for (let i = 1; i <= 10; i++) {
+                    const playerInput = document.getElementById(`player${i}`);
+                    if (i <= count) {
+                        playerInput.style.display = 'block';
+                    } else {
+                        playerInput.style.display = 'none';
+                        playerInput.value = ''; // Clear the value
+                    }
+                }
+                
+                // Update info message
+                if (count === 8) {
+                    infoDiv.textContent = "8 Pemain Tanpa Roam";
+                } else {
+                    infoDiv.textContent = "10 Pemain";
+                }
+            }
+            
+            function getPlayerNames() {
+                const count = parseInt(playerCountSelect.value);
+                const players = [];
+                
+                for (let i = 1; i <= count; i++) {
+                    const playerInput = document.getElementById(`player${i}`);
+                    const name = playerInput.value.trim();
+                    
+                    if (name) {
+                        players.push(name);
+                    }
+                }
+                return players;
+            }
+            
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+            
+            function generateTeams() {
+                const playerCount = parseInt(playerCountSelect.value);
+                const players = getPlayerNames();
+                
+                // Validate if we have the correct number of names
+                if (players.length !== playerCount) {
+                    errorDiv.textContent = `Please enter exactly ${playerCount} player names. You have entered ${players.length}.`;
+                    return;
+                }
+                
+                // Clear previous error message
+                errorDiv.textContent = '';
+                
+                // Determine which roles to use based on player count
+                let roles;
+                if (playerCount === 8) {
+                    // Exclude Roamer for 8 players
+                    roles = allRoles.filter(role => role !== "Roamer");
+                } else {
+                    roles = [...allRoles];
+                }
+                
+                // Shuffle the players
+                const shuffledPlayers = shuffleArray([...players]);
+                
+                // Split into teams
+                const teamSize = playerCount / 2;
+                const team1 = shuffledPlayers.slice(0, teamSize);
+                const team2 = shuffledPlayers.slice(teamSize, playerCount);
+                
+                // Shuffle roles for random assignment
+                const shuffledRoles1 = shuffleArray([...roles]);
+                const shuffledRoles2 = shuffleArray([...roles]);
+                
+                // Clear previous results
+                team1List.innerHTML = '';
+                team2List.innerHTML = '';
+                
+                // Populate Team 1
+                team1.forEach((player, index) => {
+                    const li = document.createElement('li');
+                    li.className = 'player-item';
+                    li.innerHTML = `<span class="role">${shuffledRoles1[index]}:</span> ${player}`;
+                    team1List.appendChild(li);
+                });
+                
+                // Populate Team 2
+                team2.forEach((player, index) => {
+                    const li = document.createElement('li');
+                    li.className = 'player-item';
+                    li.innerHTML = `<span class="role">${shuffledRoles2[index]}:</span> ${player}`;
+                    team2List.appendChild(li);
+                });
+                
+                // Show results
+                resultsSection.style.display = 'block';
+            }
+            
+            generateBtn.addEventListener('click', generateTeams);
+            regenerateBtn.addEventListener('click', generateTeams);
+            
+            // Initialize player inputs based on default selection
+            updatePlayerInputs(parseInt(playerCountSelect.value));
+        });
+    </script>
+</body>
+</html>
