@@ -992,7 +992,7 @@
     };
 
     const STORAGE_KEY = "baginda_indri_wedding_v2";
-    const WISHES_KEY = "baginda_indri_wishes_v1";
+    const WISHES_URL = "https://script.google.com/macros/s/AKfycbxQQlIHBdETKQ_dSBY7wbq4phuqSXHcl4QuGttvDKRxXBlWkhhqX_W5YLOUdLNKPrLB/exec";
 
     let appData = loadInvitationData();
     let draftStories = [];
@@ -1407,85 +1407,102 @@
 
     /* =================================================================== */
     /* RSVP & BUKU TAMU                                                    */
-    /* =================================================================== */
-    const DEFAULT_WISHES = [
-      {
-        name: "Diffa",
-        status: "Hadir",
-        guests: "2 Orang",
-        message: "Omedeto.",
-        time: "Besok"
-      },
-      {
-        name: "Rizky & Keluarga",
-        status: "Hadir",
-        guests: "2 Orang",
-        message: "Selamat menempuh hidup baru Baginda & Indri! Semoga menjadi keluarga yang sakinah, mawaddah, warahmah.",
-        time: "Baru saja"
-      },
-      {
-        name: "Teman SD Batujajar",
-        status: "Hadir",
-        guests: "1 Orang",
-        message: "Dari jendela kelas SD akhirnya bersatu di pelaminan! Lancar sampai hari H ya Baginda & Indri.",
-        time: "1 jam lalu"
-      }
-    ];
-
-    function getWishes() {
-      try {
-        const saved = localStorage.getItem(WISHES_KEY);
-        if (saved) return JSON.parse(saved);
-      } catch (e) {}
-      return DEFAULT_WISHES;
+    /* Escape user input before putting it into innerHTML */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
-    function renderWishes() {
-      const list = getWishes();
+    /* ISO timestamp -> "5 menit lalu" */
+    function timeAgo(iso) {
+      const t = new Date(iso).getTime();
+      if (isNaN(t)) return "";
+      const s = Math.floor((Date.now() - t) / 1000);
+      if (s < 60) return "Baru saja";
+      if (s < 3600) return `${Math.floor(s / 60)} menit lalu`;
+      if (s < 86400) return `${Math.floor(s / 3600)} jam lalu`;
+      if (s < 86400 * 7) return `${Math.floor(s / 86400)} hari lalu`;
+      return new Date(t).toLocaleDateString("id-ID", {
+        day: "numeric", month: "short", year: "numeric"
+      });
+    }
+
+    function renderWishes(list) {
       const wall = document.getElementById("wishes-wall");
+      if (!list.length) {
+        wall.innerHTML = `<p class="text-xs text-center text-stone-700">Jadilah yang pertama memberi ucapan 💛</p>`;
+        return;
+      }
       wall.innerHTML = list
         .map(
           (w) => `
           <div class="bg-[#FFFDF8] border-2 border-[#291D12] rounded-2xl p-3.5 shadow-[3px_3px_0px_#F5B82E]">
             <div class="flex items-center justify-between gap-2">
-              <p class="font-extrabold text-xs text-[#291D12]">${w.name}</p>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[#291D12] ${
-                w.status === "Hadir"
-                  ? "bg-emerald-300 text-[#291D12]"
-                  : "bg-[#F5B82E] text-[#291D12]"
-              }">
-                ${w.status} • ${w.guests}
+              <p class="font-extrabold text-xs text-[#291D12] break-words min-w-0">${escapeHtml(w.name)}</p>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[#291D12] shrink-0 ${
+                w.status === "Hadir" ? "bg-emerald-300" : "bg-[#F5B82E]"
+              } text-[#291D12]">
+                ${escapeHtml(w.status)} • ${escapeHtml(w.guests)}
               </span>
             </div>
-            <p class="text-xs text-stone-700 mt-1.5 leading-relaxed">${w.message}</p>
-            <p class="text-[10px] text-amber-900/70 mt-1.5 font-semibold">${w.time}</p>
+            <p class="text-xs text-stone-700 mt-1.5 leading-relaxed break-words whitespace-pre-line">${escapeHtml(w.message)}</p>
+            <p class="text-[10px] text-amber-900/70 mt-1.5 font-semibold">${escapeHtml(timeAgo(w.time))}</p>
           </div>
         `
         )
         .join("");
     }
 
-    function submitRsvp(e) {
+    async function loadWishes() {
+      const wall = document.getElementById("wishes-wall");
+      wall.innerHTML = `<p class="text-xs text-center text-stone-700">Memuat ucapan…</p>`;
+      try {
+        const res = await fetch(WISHES_URL);
+        const data = await res.json();
+        renderWishes(data.ok ? data.wishes : []);
+      } catch (err) {
+        console.warn("Gagal memuat ucapan:", err);
+        wall.innerHTML = `<p class="text-xs text-center text-stone-700">Ucapan belum bisa dimuat. Coba muat ulang halaman.</p>`;
+      }
+    }
+
+    async function submitRsvp(e) {
       e.preventDefault();
+      const btn = e.target.querySelector('button[type="submit"]');
       const name = document.getElementById("rsvp-name").value.trim();
       const status = document.getElementById("rsvp-status").value;
       const guests = document.getElementById("rsvp-guests").value;
       const message = document.getElementById("rsvp-message").value.trim();
-
       if (!name || !message) return;
 
-      const list = getWishes();
-      list.unshift({
-        name,
-        status,
-        guests,
-        message,
-        time: "Baru saja"
-      });
-      localStorage.setItem(WISHES_KEY, JSON.stringify(list));
-      document.getElementById("rsvp-message").value = "";
-      renderWishes();
-      showToast("Terima kasih! Ucapan Anda telah terkirim.");
+      btn.disabled = true;
+      const oldLabel = btn.textContent;
+      btn.textContent = "Mengirim…";
+
+      try {
+        // text/plain avoids a CORS preflight, which Apps Script doesn't support
+        const res = await fetch(WISHES_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ name, status, guests, message })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Gagal");
+
+        document.getElementById("rsvp-message").value = "";
+        showToast("Terima kasih! Ucapan Anda telah terkirim.");
+        loadWishes();
+      } catch (err) {
+        console.warn(err);
+        showToast("Gagal mengirim, coba lagi.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldLabel;
+      }
     }
 
     /* =================================================================== */
@@ -1748,7 +1765,7 @@
     document.addEventListener("DOMContentLoaded", () => {
       initDreamyStars();
       renderInvitation();
-      renderWishes();
+      loadWishes();
       runCountdown();
       initScrollReveal();
       updateMusicUi(false);
